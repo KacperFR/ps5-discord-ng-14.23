@@ -19,7 +19,7 @@ static update_info_t   g_upd_info;
 static int             g_upd_started = 0;
 static int             g_upd_done    = 0;
 
-/* Parse DNG_VERSION format "YY.MM.DD[a-z][-beta]" into comparable tuple.
+/* Parse DNG_VERSION format "YY.MM.DD[.N | a-z][-beta]" into comparable tuple.
  * Returns 0 on success, -1 if unparseable. */
 static int parse_ver(const char *s, int *yy, int *mm, int *dd, int *letter, int *is_beta) {
     if (!s || !s[0]) return -1;
@@ -27,7 +27,13 @@ static int parse_ver(const char *s, int *yy, int *mm, int *dd, int *letter, int 
     if (sscanf(s, "%d.%d.%d%n", &y, &m, &d, &n) < 3 || n <= 0) return -1;
     const char *p = s + n;
     int l = 0;
-    if (*p >= 'a' && *p <= 'z') {
+    if (*p == '.' && isdigit((unsigned char)p[1])) {
+        int rev = 0, rn = 0;
+        if (sscanf(p + 1, "%d%n", &rev, &rn) == 1 && rn > 0) {
+            l = rev;
+            p += 1 + rn;
+        }
+    } else if (*p >= 'a' && *p <= 'z') {
         l = (int)(*p - 'a') + 1;
         p++;
     } else if (*p >= 'A' && *p <= 'Z') {
