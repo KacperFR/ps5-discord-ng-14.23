@@ -60,6 +60,12 @@ void stream_gw_request_stop(void);
 void stream_gw_set_home_stream(int on);
 int stream_gw_get_home_stream(void);
 
+/* Include Discord voice chat audio in PS5 Share video clips by clearing
+ * SCE_AUDIO_OUT_PARAM_ATTR_RESTRICTED on libdiscord's VOICE port. Takes
+ * effect on the next voice channel join. */
+void stream_gw_set_voice_clips(int on);
+int stream_gw_get_voice_clips(void);
+
 /* App id that has controller focus (SceShellUI while the Control Center is open). */
 void stream_gw_set_controller_focus(uint32_t app_id);
 
@@ -76,8 +82,9 @@ void stream_gw_get_status(stream_status_t *out);
 void stream_gw_set_daemon_bridge(int dd_pid, uint64_t dd_cave);
 
 /* Cached guild/category/voice channel list (sorted in Discord category+position order).
- * Returns bytes written to out (excluding NUL), or -1 on error. */
-int stream_gw_get_channels_json(char *out, size_t cap);
+ * Allocates a NUL-terminated buffer into *out (caller frees with free()) and returns
+ * its byte length (excluding NUL), or -1 on error. */
+int stream_gw_get_channels_json_alloc(char **out);
 
 /* Queue a native PS5 Discord voice channel join/leave (polled by ShellUI Hermes hook). */
 uint32_t stream_gw_request_vc_join(const char *guild_id, const char *channel_id);

@@ -179,6 +179,7 @@ struct fw_profile {
     uint32_t ld_got_http2_add_hdr;
     uint32_t ld_got_http2_create_req;
     uint32_t ld_got_http2_ws_create;
+    uint32_t ld_got_audio_out_open;
     uint8_t  o_gw_send[20];
 
     /* SceDiscordDaemon (NPXS40210/eboot.bin), "Switching..." fix. 0 = not mapped
@@ -211,7 +212,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x3449C0u, .ld_json_as_str   = 0x342C40u,
         .ld_free_sized    = 0xC780u,   .ld_ws_state_off  = 0xE8u,
         .ld_log_sink      = 0x8C41A0u,
-        .ld_got_http2_add_hdr = 0x8C1990u, .ld_got_http2_create_req = 0x8C1CC0u, .ld_got_http2_ws_create = 0x8C1910u,
+        .ld_got_http2_add_hdr = 0x8C1990u, .ld_got_http2_create_req = 0x8C1CC0u, .ld_got_http2_ws_create = 0x8C1910u, .ld_got_audio_out_open = 0x8C1F10u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x28,0x4c,0x8b,0x3d,0xdc,0xf8,0x7b,0x00},
         .dd_set_active_slot = 0x58DA0u, .dd_set_active = 0x11B50u, .dd_on_user_changed = 0x14FB0u,
     },
@@ -236,7 +237,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x3449C0u, .ld_json_as_str   = 0x342C40u,
         .ld_free_sized    = 0xC780u,   .ld_ws_state_off  = 0xE8u,
         .ld_log_sink      = 0x8C41A0u,
-        .ld_got_http2_add_hdr = 0x8C1990u, .ld_got_http2_create_req = 0x8C1CC0u, .ld_got_http2_ws_create = 0x8C1910u,
+        .ld_got_http2_add_hdr = 0x8C1990u, .ld_got_http2_create_req = 0x8C1CC0u, .ld_got_http2_ws_create = 0x8C1910u, .ld_got_audio_out_open = 0x8C1F10u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x28,0x4c,0x8b,0x3d,0xdc,0xf8,0x7b,0x00},
         /* SceDiscordDaemon: same vtable slot, SetActive and OnUserChanged as 11.60. */
         .dd_set_active_slot = 0x58DA0u, .dd_set_active = 0x11B50u, .dd_on_user_changed = 0x14FB0u,
@@ -263,7 +264,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x3449C0u, .ld_json_as_str   = 0x342C40u,
         .ld_free_sized    = 0xC780u,   .ld_ws_state_off  = 0xE8u,
         .ld_log_sink      = 0x8C41A0u,
-        .ld_got_http2_add_hdr = 0x8C1990u, .ld_got_http2_create_req = 0x8C1CC0u, .ld_got_http2_ws_create = 0x8C1910u,
+        .ld_got_http2_add_hdr = 0x8C1990u, .ld_got_http2_create_req = 0x8C1CC0u, .ld_got_http2_ws_create = 0x8C1910u, .ld_got_audio_out_open = 0x8C1F10u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x28,0x4c,0x8b,0x3d,0xdc,0xf8,0x7b,0x00},
         /* SceDiscordDaemon matches 12.40 apart from small code shifts: same vtable slot,
          * SetActive and OnUserChanged instruction-identical. */
@@ -291,7 +292,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x3449C0u, .ld_json_as_str   = 0x342C40u,
         .ld_free_sized    = 0xC780u,   .ld_ws_state_off  = 0xE8u,
         .ld_log_sink      = 0x8C41A0u,
-        .ld_got_http2_add_hdr = 0x8C1990u, .ld_got_http2_create_req = 0x8C1CC0u, .ld_got_http2_ws_create = 0x8C1910u,
+        .ld_got_http2_add_hdr = 0x8C1990u, .ld_got_http2_create_req = 0x8C1CC0u, .ld_got_http2_ws_create = 0x8C1910u, .ld_got_audio_out_open = 0x8C1F10u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x28,0x4c,0x8b,0x3d,0xdc,0xf8,0x7b,0x00},
         /* SceDiscordDaemon matches 12.40 apart from small code shifts: same vtable slot,
          * SetActive and OnUserChanged instruction-identical. */
@@ -318,7 +319,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x388190u, .ld_json_as_str   = 0x386440u,
         .ld_free_sized    = 0xE440u,   .ld_ws_state_off  = 0xC8u,
         .ld_log_sink      = 0x9601A0u,
-        .ld_got_http2_add_hdr = 0x95EE18u, .ld_got_http2_create_req = 0x95EB58u, .ld_got_http2_ws_create = 0x95EDC0u,
+        .ld_got_http2_add_hdr = 0x95EE18u, .ld_got_http2_create_req = 0x95EB58u, .ld_got_http2_ws_create = 0x95EDC0u, .ld_got_audio_out_open = 0x95EE50u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x48,0x4c,0x8b,0x3d,0xb4,0x1d,0x8b,0x00},
     },
     {
@@ -343,7 +344,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x388190u, .ld_json_as_str   = 0x386440u,
         .ld_free_sized    = 0xE440u,   .ld_ws_state_off  = 0xC8u,
         .ld_log_sink      = 0x9601A0u,
-        .ld_got_http2_add_hdr = 0x95EE18u, .ld_got_http2_create_req = 0x95EB58u, .ld_got_http2_ws_create = 0x95EDC0u,
+        .ld_got_http2_add_hdr = 0x95EE18u, .ld_got_http2_create_req = 0x95EB58u, .ld_got_http2_ws_create = 0x95EDC0u, .ld_got_audio_out_open = 0x95EE50u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x48,0x4c,0x8b,0x3d,0xb4,0x1d,0x8b,0x00},
         .dd_set_active_slot = 0x58DA0u, .dd_set_active = 0x11BE0u, .dd_on_user_changed = 0x15070u,
     },
@@ -368,7 +369,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x388190u, .ld_json_as_str   = 0x386440u,
         .ld_free_sized    = 0xE440u,   .ld_ws_state_off  = 0xC8u,
         .ld_log_sink      = 0x9601A0u,
-        .ld_got_http2_add_hdr = 0x95EE18u, .ld_got_http2_create_req = 0x95EB58u, .ld_got_http2_ws_create = 0x95EDC0u,
+        .ld_got_http2_add_hdr = 0x95EE18u, .ld_got_http2_create_req = 0x95EB58u, .ld_got_http2_ws_create = 0x95EDC0u, .ld_got_audio_out_open = 0x95EE50u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x48,0x4c,0x8b,0x3d,0xb4,0x1d,0x8b,0x00},
     },
     {
@@ -392,7 +393,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x388190u, .ld_json_as_str   = 0x386440u,
         .ld_free_sized    = 0xE440u,   .ld_ws_state_off  = 0xC8u,
         .ld_log_sink      = 0x9601A0u,
-        .ld_got_http2_add_hdr = 0x95EE18u, .ld_got_http2_create_req = 0x95EB58u, .ld_got_http2_ws_create = 0x95EDC0u,
+        .ld_got_http2_add_hdr = 0x95EE18u, .ld_got_http2_create_req = 0x95EB58u, .ld_got_http2_ws_create = 0x95EDC0u, .ld_got_audio_out_open = 0x95EE50u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x48,0x4c,0x8b,0x3d,0xb4,0x1d,0x8b,0x00},
         .dd_set_active_slot = 0x58DA0u, .dd_set_active = 0x11BE0u, .dd_on_user_changed = 0x15070u,
     },
@@ -417,7 +418,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x388190u, .ld_json_as_str   = 0x386440u,
         .ld_free_sized    = 0xE440u,   .ld_ws_state_off  = 0xC8u,
         .ld_log_sink      = 0x9601A0u,
-        .ld_got_http2_add_hdr = 0x95EE18u, .ld_got_http2_create_req = 0x95EB58u, .ld_got_http2_ws_create = 0x95EDC0u,
+        .ld_got_http2_add_hdr = 0x95EE18u, .ld_got_http2_create_req = 0x95EB58u, .ld_got_http2_ws_create = 0x95EDC0u, .ld_got_audio_out_open = 0x95EE50u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x48,0x4c,0x8b,0x3d,0xb4,0x1d,0x8b,0x00},
         .dd_set_active_slot = 0x58DA0u, .dd_set_active = 0x11BE0u, .dd_on_user_changed = 0x15070u,
     },
@@ -442,7 +443,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x388190u, .ld_json_as_str   = 0x386440u,
         .ld_free_sized    = 0xE440u,   .ld_ws_state_off  = 0xC8u,
         .ld_log_sink      = 0x9601A0u,
-        .ld_got_http2_add_hdr = 0x95EE18u, .ld_got_http2_create_req = 0x95EB58u, .ld_got_http2_ws_create = 0x95EDC0u,
+        .ld_got_http2_add_hdr = 0x95EE18u, .ld_got_http2_create_req = 0x95EB58u, .ld_got_http2_ws_create = 0x95EDC0u, .ld_got_audio_out_open = 0x95EE50u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x48,0x4c,0x8b,0x3d,0xb4,0x1d,0x8b,0x00},
         .dd_set_active_slot = 0x58DA0u, .dd_set_active = 0x11BE0u, .dd_on_user_changed = 0x15070u,
     },
@@ -467,7 +468,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x3CFB20u, .ld_json_as_str   = 0x3CDDE0u,
         .ld_free_sized    = 0xB890u,   .ld_ws_state_off  = 0xE8u,
         .ld_log_sink      = 0x9C01C0u,
-        .ld_got_http2_add_hdr = 0x9BC750u, .ld_got_http2_create_req = 0x9BC488u, .ld_got_http2_ws_create = 0x9BC6F8u,
+        .ld_got_http2_add_hdr = 0x9BC750u, .ld_got_http2_create_req = 0x9BC488u, .ld_got_http2_ws_create = 0x9BC6F8u, .ld_got_audio_out_open = 0x9BC788u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x48,0x4c,0x8b,0x3d,0xf4,0xdb,0x8f,0x00},
     },
     {
@@ -491,7 +492,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x3CFB20u, .ld_json_as_str   = 0x3CDDE0u,
         .ld_free_sized    = 0xB890u,   .ld_ws_state_off  = 0xE8u,
         .ld_log_sink      = 0x9C01C0u,
-        .ld_got_http2_add_hdr = 0x9BC750u, .ld_got_http2_create_req = 0x9BC488u, .ld_got_http2_ws_create = 0x9BC6F8u,
+        .ld_got_http2_add_hdr = 0x9BC750u, .ld_got_http2_create_req = 0x9BC488u, .ld_got_http2_ws_create = 0x9BC6F8u, .ld_got_audio_out_open = 0x9BC788u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x48,0x4c,0x8b,0x3d,0xf4,0xdb,0x8f,0x00},
         .dd_set_active_slot = 0x3CDA0u, .dd_set_active = 0xA6E0u,  .dd_on_user_changed = 0xCA80u,
     },
@@ -516,7 +517,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x3CFB20u, .ld_json_as_str   = 0x3CDDE0u,
         .ld_free_sized    = 0xB890u,   .ld_ws_state_off  = 0xE8u,
         .ld_log_sink      = 0x9C01C0u,
-        .ld_got_http2_add_hdr = 0x9BC750u, .ld_got_http2_create_req = 0x9BC488u, .ld_got_http2_ws_create = 0x9BC6F8u,
+        .ld_got_http2_add_hdr = 0x9BC750u, .ld_got_http2_create_req = 0x9BC488u, .ld_got_http2_ws_create = 0x9BC6F8u, .ld_got_audio_out_open = 0x9BC788u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x48,0x4c,0x8b,0x3d,0xf4,0xdb,0x8f,0x00},
     },
     {
@@ -540,7 +541,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x3CFB20u, .ld_json_as_str   = 0x3CDDE0u,
         .ld_free_sized    = 0xB890u,   .ld_ws_state_off  = 0xE8u,
         .ld_log_sink      = 0x9C01C0u,
-        .ld_got_http2_add_hdr = 0x9BC750u, .ld_got_http2_create_req = 0x9BC488u, .ld_got_http2_ws_create = 0x9BC6F8u,
+        .ld_got_http2_add_hdr = 0x9BC750u, .ld_got_http2_create_req = 0x9BC488u, .ld_got_http2_ws_create = 0x9BC6F8u, .ld_got_audio_out_open = 0x9BC788u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x48,0x4c,0x8b,0x3d,0xf4,0xdb,0x8f,0x00},
         /* SceDiscordDaemon matches 13.20 apart from its version strings and build ID. */
         .dd_set_active_slot = 0x3CDA0u, .dd_set_active = 0xA6E0u,  .dd_on_user_changed = 0xCA80u,
@@ -566,7 +567,7 @@ static const struct fw_profile FW_PROFILES[] = {
         .ld_json_get      = 0x3CFB20u, .ld_json_as_str   = 0x3CDDE0u,
         .ld_free_sized    = 0xB890u,   .ld_ws_state_off  = 0xE8u,
         .ld_log_sink      = 0x9C01C0u,
-        .ld_got_http2_add_hdr = 0x9BC750u, .ld_got_http2_create_req = 0x9BC488u, .ld_got_http2_ws_create = 0x9BC6F8u,
+        .ld_got_http2_add_hdr = 0x9BC750u, .ld_got_http2_create_req = 0x9BC488u, .ld_got_http2_ws_create = 0x9BC6F8u, .ld_got_audio_out_open = 0x9BC788u,
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x48,0x4c,0x8b,0x3d,0xf4,0xdb,0x8f,0x00},
         /* SceDiscordDaemon matches 13.20 apart from its version strings and build ID. */
         .dd_set_active_slot = 0x3CDA0u, .dd_set_active = 0xA6E0u,  .dd_on_user_changed = 0xCA80u,
@@ -588,16 +589,16 @@ static const struct fw_profile *select_fw_profile(void) {
 #define TRAMP_GET_AVAIL_OFF 0x0C00u
 #define TRAMP_SEND_TEXT_OFF 0x0C40u
 #define TRAMP_USERCTX_OFF   0x0C00u
-#define TRAMP_DD_GWSEND_OFF 0x1800u
-#define TRAMP_DD_WSPOLL_OFF 0x1840u
-#define TRAMP_DD_ONMSG_OFF  0x1880u
+#define TRAMP_DD_GWSEND_OFF 0x1C00u
+#define TRAMP_DD_WSPOLL_OFF 0x1C40u
+#define TRAMP_DD_ONMSG_OFF  0x1C80u
 #define SH_WEB_PROPS_OFF     0x1000u
 #define SH_WEB_PROPS_CAP     0x0400u
-#define DD_WEB_PROPS_OFF     0x1900u
+#define DD_WEB_PROPS_OFF     0x1D00u
 #define DD_WEB_PROPS_CAP     0x0400u
-#define DD_WEB_B64_PROPS_OFF 0x1D00u
+#define DD_WEB_B64_PROPS_OFF 0x2100u
 #define DD_WEB_B64_PROPS_CAP 0x0400u
-#define DD_WEB_UA_OFF        0x2100u
+#define DD_WEB_UA_OFF        0x2500u
 #define DD_WEB_UA_CAP        0x0200u
 
 static void dlog(const char *fmt, ...) {
@@ -1717,7 +1718,7 @@ int main(void) {
                                                 put32(img + 0x4c0, fw->ld_ws_state_off);
                                                 put32(img + 0x4e8, raw_mode);
                                                 put64(img + 0x4f0, dd_cave + TRAMP_DD_ONMSG_OFF);
-                                                uint64_t fn_h2_add = 0, fn_h2_creq = 0, fn_h2_ws = 0;
+                                                uint64_t fn_h2_add = 0, fn_h2_creq = 0, fn_h2_ws = 0, fn_aout_open = 0;
                                                 static pid_t last_ws_buf_pid = 0;
                                                 static uintptr_t last_ws_buf = 0;
                                                 static uint64_t last_ws_buf_sz = 0;
@@ -1730,6 +1731,11 @@ int main(void) {
                                                         if (a1) fn_h2_add  = (uint64_t)a1;
                                                         if (a2) fn_h2_creq = (uint64_t)a2;
                                                         if (a3) fn_h2_ws   = (uint64_t)a3;
+                                                    }
+                                                    uint32_t h_aout = 0;
+                                                    if (kernel_dynlib_handle(dd_pid, "libSceAudioOut.sprx", &h_aout) == 0 && h_aout) {
+                                                        intptr_t a4 = kernel_dynlib_resolve(dd_pid, h_aout, "ekNvsT22rsY");
+                                                        if (a4) fn_aout_open = (uint64_t)a4;
                                                     }
                                                     if (raw_mode && fn_h2_ws && fw->ld_got_http2_ws_create) {
                                                         if (last_ws_buf_pid != dd_pid || !last_ws_buf) {
@@ -1751,6 +1757,8 @@ int main(void) {
                                                     put64(img + 0x518, fn_h2_ws);
                                                     put64(img + 0x520, (uint64_t)last_ws_buf);
                                                     put64(img + 0x528, last_ws_buf_sz);
+                                                    put64(img + 0x538, fn_aout_open);
+                                                    put32(img + 0x540, (uint32_t)stream_gw_get_voice_clips());
                                                 }
                                                 {
                                                     const char *wp = dng_ident_web_properties();
@@ -1773,6 +1781,8 @@ int main(void) {
                                                         dd_hook_got_slot(dd_pid, ld_base + fw->ld_got_http2_create_req, dd_cave + DD_SYM_HOOK_HTTP2_CREATE_REQ, "ld_http2_create_req");
                                                     if (fn_h2_ws && fw->ld_got_http2_ws_create && last_ws_buf)
                                                         dd_hook_got_slot(dd_pid, ld_base + fw->ld_got_http2_ws_create, dd_cave + DD_SYM_HOOK_HTTP2_WS_CREATE, "ld_http2_ws_create");
+                                                    if (fn_aout_open && fw->ld_got_audio_out_open)
+                                                        dd_hook_got_slot(dd_pid, ld_base + fw->ld_got_audio_out_open, dd_cave + DD_SYM_HOOK_AUDIO_OUT_OPEN, "ld_audio_out_open");
                                                     patch_fn(dd_pid, ld_base + fw->ld_gw_send, fw->o_gw_send, 20, dd_cave + DD_SYM_HOOK_GW_SEND,                 "ld_gw_send");
                                                     patch_fn(dd_pid, ld_base + fw->ld_gw_on_msg, o_gw_on_msg, 17, dd_cave + DD_SYM_HOOK_GW_ON_MSG,               "ld_gw_on_msg");
                                                     patch_fn(dd_pid, ld_base + fw->ld_ws_poll, o_ws_poll,     17, dd_cave + DD_SYM_HOOK_WS_POLL,                 "ld_ws_poll");

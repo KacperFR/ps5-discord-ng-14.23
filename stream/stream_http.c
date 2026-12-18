@@ -75,6 +75,23 @@ static void home_stream_save_cfg(int on) {
     fclose(fp);
 }
 
+#define VOICE_CLIPS_CFG "/data/discord-ng/voice_clips.cfg"
+
+static void voice_clips_load_cfg(void) {
+    FILE *fp = fopen(VOICE_CLIPS_CFG, "r");
+    if (!fp) return;
+    int on = 0;
+    if (fscanf(fp, "%d", &on) == 1) stream_gw_set_voice_clips(on);
+    fclose(fp);
+}
+
+static void voice_clips_save_cfg(int on) {
+    FILE *fp = fopen(VOICE_CLIPS_CFG, "w");
+    if (!fp) return;
+    fprintf(fp, "%d\n", on ? 1 : 0);
+    fclose(fp);
+}
+
 static void send_http(int fd, int code, const char *ctype, const char *body, size_t blen) {
     char hdr[320];
     int hlen = snprintf(hdr, sizeof(hdr),
@@ -201,7 +218,7 @@ static void handle_client(int cfd) {
             "\"dave_version\":%u,\"viewer_count\":%u,"
             "\"video_frames\":%llu,\"video_keyframes\":%llu,\"video_bytes\":%llu,"
             "\"audio_packets\":%llu,\"audio_bytes\":%llu,"
-            "\"live_video_kbps\":%u,\"live_fps\":%u,\"vc_bridge_ready\":%s,\"home_stream\":%s}",
+            "\"live_video_kbps\":%u,\"live_fps\":%u,\"vc_bridge_ready\":%s,\"home_stream\":%s,\"voice_clips\":%s}",
             DNG_VERSION_FULL, st.gw_connected ? "true" : "false", st.username, st.user_id,
             st.guild_id, st.channel_id, st.in_voice ? "true" : "false",
             st.game_title_id, st.game_title,
@@ -214,7 +231,8 @@ static void handle_client(int cfd) {
             (unsigned long long)st.audio_packets,
             (unsigned long long)st.audio_bytes,
             st.live_video_kbps, st.live_fps, st.vc_bridge_ready ? "true" : "false",
-            stream_gw_get_home_stream() ? "true" : "false");
+            stream_gw_get_home_stream() ? "true" : "false",
+            stream_gw_get_voice_clips() ? "true" : "false");
         send_http(cfd, 200, "application/json", json_buf, (size_t)jlen);
     } else if (strncmp(path, "/api/toggle", 11) == 0) {
         stream_status_t st;
@@ -240,6 +258,13 @@ static void handle_client(int cfd) {
         char resp[48];
         int rlen = snprintf(resp, sizeof(resp), "{\"ok\":true,\"home_stream\":%s}", on ? "true" : "false");
         send_http(cfd, 200, "application/json", resp, (size_t)rlen);
+    } else if (strcmp(method, "POST") == 0 && strncmp(path, "/api/voice_clips?", 17) == 0) {
+        int on = parse_qparam(path, "on", 0) ? 1 : 0;
+        stream_gw_set_voice_clips(on);
+        voice_clips_save_cfg(on);
+        char resp[48];
+        int rlen = snprintf(resp, sizeof(resp), "{\"ok\":true,\"voice_clips\":%s}", on ? "true" : "false");
+        send_http(cfd, 200, "application/json", resp, (size_t)rlen);
     } else if (strncmp(path, "/api/preset", 11) == 0) {
         int p = (int)parse_qparam(path, "i", 99);
         if (p == 99) p = (g_preset_idx + 1) % N_PRESETS;
@@ -260,15 +285,14 @@ static void handle_client(int cfd) {
         stream_gw_request_stop();
         send_http(cfd, 200, "application/json", "{\"ok\":true}", 11);
     } else if (strcmp(path, "/api/channels") == 0) {
-        char *cbuf = (char *)malloc(262144);
-        if (cbuf) {
-            int clen = stream_gw_get_channels_json(cbuf, 262144);
-            if (clen >= 0) send_http(cfd, 200, "application/json", cbuf, (size_t)clen);
-            else send_http(cfd, 500, "application/json", "{\"guilds\":[]}", 13);
-            free(cbuf);
+        char *cbuf = NULL;
+        int clen = stream_gw_get_channels_json_alloc(&cbuf);
+        if (clen >= 0 && cbuf) {
+            send_http(cfd, 200, "application/json", cbuf, (size_t)clen);
         } else {
             send_http(cfd, 500, "application/json", "{\"guilds\":[]}", 13);
         }
+        free(cbuf);
     } else if (strncmp(path, "/api/vc/join", 12) == 0) {
         char gid[48], cid[48];
         parse_qstr(path, "guild", gid, sizeof(gid));
@@ -400,6 +424,7 @@ int stream_http_run(uint16_t port, volatile int *stop_flag) {
     }
     slog("[http] Go Live Web UI listening on http://0.0.0.0:%u/\n", (unsigned)port);
     home_stream_load_cfg();
+    voice_clips_load_cfg();
 
     /* The PS5 can abort the listening socket when the network drops, which
      * left the web UI refusing connections until the payload was restarted.

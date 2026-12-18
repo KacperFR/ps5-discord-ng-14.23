@@ -122,7 +122,7 @@ footer a:hover,.link:hover{color:var(--text)}
       </div>
       <div class="e2ee" id="e2ee"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>End-to-end encrypted</div>
     </div>
-    <div class="field">
+    <div class="field" id="presetField">
       <label class="lbl" for="preset">Stream quality</label>
       <select id="preset">
         <option value="4">720p · 30 fps · 2.5 Mbps (weak Wi-Fi)</option>
@@ -156,6 +156,10 @@ footer a:hover,.link:hover{color:var(--text)}
       <button class="btn btn-primary" id="btnJoin" disabled>Join</button>
       <button class="btn btn-quiet" id="btnLeave" disabled>Leave</button>
     </div>
+    <label class="toggle" style="margin-top:10px">
+      <div><div class="t">Include voice chat in video clips</div><div class="d">Record Discord friends' voices in PS5 video clips. Rejoin voice after changing (may echo friends during Go Live).</div></div>
+      <span class="switch"><input type="checkbox" id="voiceClips"><i></i></span>
+    </label>
     <div class="hint hidden" id="vcHint">To activate the Go Live button and web voice controls without signing out, reload the PS5 UI (running games stay open).
       <div style="margin-top:8px"><button class="btn btn-quiet" id="btnReloadUi" style="padding:8px 14px;font-size:13px">Reload PS5 UI</button></div>
     </div>
@@ -241,7 +245,12 @@ function render(s) {
   if (!inited) {
     inited = true;
     if (typeof s.home_stream === 'boolean') $('homeStream').checked = s.home_stream;
+    if (typeof s.voice_clips === 'boolean') $('voiceClips').checked = s.voice_clips;
     if (s.preset >= 0 && s.preset < PRESETS.length) $('preset').value = String(s.preset);
+  } else {
+    if (typeof s.home_stream === 'boolean') $('homeStream').checked = s.home_stream;
+    if (typeof s.voice_clips === 'boolean') $('voiceClips').checked = s.voice_clips;
+    if (document.activeElement !== $('preset') && s.preset >= 0 && s.preset < PRESETS.length) $('preset').value = String(s.preset);
   }
   if (s.gw_connected && !chLoaded) loadChannels();
 
@@ -270,11 +279,14 @@ function render(s) {
   b.className = 'btn btn-wide ' + (busy ? 'btn-danger' : 'btn-primary');
   b.disabled = !busy && (!s.in_voice || s.state === 'stopping');
   $('preset').disabled = busy;
+  $('presetField').classList.toggle('hidden', busy);
   $('hiResWarn').classList.toggle('hidden', (+$('preset').value) < 5);
 
   $('voice').textContent = s.in_voice ? channelName(s) : 'Not in a voice channel';
   vcReady = !!s.vc_bridge_ready;
   $('vcHint').classList.toggle('hidden', vcReady || !s.gw_connected);
+  $('btnJoin').classList.toggle('hidden', !!s.in_voice);
+  $('btnLeave').classList.toggle('hidden', !s.in_voice);
   $('btnJoin').disabled = !vcReady || !$('chanSel').value;
   $('btnLeave').disabled = !vcReady || !s.in_voice;
 
@@ -358,6 +370,7 @@ $('btnLive').onclick = async () => {
 };
 $('preset').onchange = () => { $('hiResWarn').classList.toggle('hidden', (+$('preset').value) < 5); post('/api/preset?i=' + $('preset').value); };
 $('homeStream').onchange = () => post('/api/home_stream?on=' + ($('homeStream').checked ? 1 : 0));
+$('voiceClips').onchange = () => post('/api/voice_clips?on=' + ($('voiceClips').checked ? 1 : 0));
 $('guildSel').onchange = fillChannels;
 $('chanSel').onchange = () => { $('btnJoin').disabled = !vcReady || !$('chanSel').value; };
 $('btnJoin').onclick = async () => {

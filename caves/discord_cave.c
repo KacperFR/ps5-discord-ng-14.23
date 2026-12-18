@@ -26,6 +26,8 @@ typedef int32_t (*fn_http2_ws_create_t)(int32_t tmpl_id, const char *url,
                                         void *cb1, void *cb2, void *cb3, void *cb4,
                                         void *recv_buf, uint64_t recv_buf_sz,
                                         void *userdata, uint64_t flags);
+typedef int32_t (*fn_audio_out_open_t)(int32_t user_id, int32_t type, int32_t index,
+                                       uint32_t len, uint32_t freq, uint32_t param);
 
 /* DiscordDaemonCore fields (same on 12.40 and 13.20) */
 #define CORE_SELF_USER_ID 0xe8   /* u64 own Discord user id */
@@ -90,14 +92,17 @@ struct discord_ctx {
     uint64_t ws_big_buf_sz;      /* 0x528: size of ws_big_buf in bytes */
     uint32_t cnt_ws_buf_bumped;  /* 0x530: Gateway WS sockets given ws_big_buf */
     uint32_t _pad2;              /* 0x534 */
+    uint64_t fn_audio_out_open;  /* 0x538: real sceAudioOutOpen */
+    uint32_t voice_clips;        /* 0x540: 1 = clear RESTRICTED (0x10000) on VOICE port */
+    uint32_t cnt_audio_unrestrict;/* 0x544: VOICE ports opened without RESTRICTED */
 };
 
 /* Pre-formatted web identity strings past the trampolines; must match DD_*_OFF in src/main.c */
-#define DD_WEB_PROPS_OFF     0x1900u
+#define DD_WEB_PROPS_OFF     0x1D00u
 #define DD_WEB_PROPS_CAP     0x400u
-#define DD_WEB_B64_PROPS_OFF 0x1D00u
+#define DD_WEB_B64_PROPS_OFF 0x2100u
 #define DD_WEB_B64_PROPS_CAP 0x400u
-#define DD_WEB_UA_OFF        0x2100u
+#define DD_WEB_UA_OFF        0x2500u
 #define DD_WEB_UA_CAP        0x200u
 
 __attribute__((section(".ctx"), used))
@@ -498,4 +503,19 @@ int32_t hook_http2_ws_create(int32_t tmpl_id, const char *url,
         g_ctx.cnt_ws_buf_bumped++;
     }
     return orig(tmpl_id, url, cb1, cb2, cb3, cb4, recv_buf, recv_buf_sz, userdata, flags);
+}
+
+/* libdiscord.sprx GOT hook for sceAudioOutOpen: when voice_clips is enabled,
+ * clear SCE_AUDIO_OUT_PARAM_ATTR_RESTRICTED (0x00010000) on VOICE ports (type 2)
+ * so Discord friends' voices are included in PS5 Share video clips. */
+__attribute__((visibility("default")))
+int32_t hook_audio_out_open(int32_t user_id, int32_t type, int32_t index,
+                            uint32_t len, uint32_t freq, uint32_t param) {
+    fn_audio_out_open_t orig = (fn_audio_out_open_t)(uintptr_t)g_ctx.fn_audio_out_open;
+    if (!orig) return -1;
+    if (g_ctx.voice_clips && type == 2 && (param & 0x00010000u)) {
+        param &= ~0x00010000u;
+        g_ctx.cnt_audio_unrestrict++;
+    }
+    return orig(user_id, type, index, len, freq, param);
 }

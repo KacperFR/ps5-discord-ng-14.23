@@ -346,6 +346,7 @@ static std::atomic<int> g_stream_force_kf{0};
 static std::atomic<int> g_no_game{0}; /* presence: no game in the foreground */
 static std::atomic<int> g_want_paused{-1}; /* -1 = no change, 0 = resume, 1 = pause */
 static std::atomic<int> g_home_stream{0}; /* user setting: stream the Home screen */
+static std::atomic<int> g_voice_clips{0}; /* user setting: include voice chat in PS5 video clips */
 static std::atomic<uint32_t> g_game_app{0};    /* app id of the running game, 0 = none */
 static std::atomic<uint32_t> g_focused_app{0}; /* app id with focus, 0 = unknown */
 static std::atomic<int> g_user_away{0};       /* PS5 user logged out (rest mode) */
@@ -1902,6 +1903,23 @@ extern "C" int stream_gw_get_home_stream(void) {
     return g_home_stream.load();
 }
 
+extern "C" void stream_gw_set_voice_clips(int on) {
+    uint32_t v = on ? 1u : 0u;
+    g_voice_clips.store((int)v);
+    pthread_mutex_lock(&g_mtx);
+    int pid = g_dd_pid;
+    uint64_t cave = g_dd_cave;
+    pthread_mutex_unlock(&g_mtx);
+    if (pid > 0 && cave) {
+        ps5_bridge_write(pid, (uintptr_t)(cave + 0x540u), &v, sizeof(v));
+    }
+    slog("[audio] Include voice chat in video clips %s\n", v ? "on" : "off");
+}
+
+extern "C" int stream_gw_get_voice_clips(void) {
+    return g_voice_clips.load();
+}
+
 extern "C" void stream_gw_request_stop(void) {
     pthread_mutex_lock(&g_mtx);
     g_want_stop = 1;
@@ -1934,8 +1952,9 @@ extern "C" void stream_gw_set_daemon_bridge(int dd_pid, uint64_t dd_cave) {
          (dd_pid > 0 && dd_cave) ? "ARMED" : "CLEARED", dd_pid, (unsigned long)dd_cave);
 }
 
-extern "C" int stream_gw_get_channels_json(char *out, size_t cap) {
-    if (!out || cap < 16) return -1;
+extern "C" int stream_gw_get_channels_json_alloc(char **out) {
+    if (!out) return -1;
+    *out = nullptr;
     json j = {{"guilds", json::array()}};
     pthread_mutex_lock(&g_mtx);
     for (const auto &g : g_guilds) {
@@ -1947,8 +1966,11 @@ extern "C" int stream_gw_get_channels_json(char *out, size_t cap) {
     }
     pthread_mutex_unlock(&g_mtx);
     std::string s = j.dump();
-    if (s.size() >= cap) return -1;
-    memcpy(out, s.c_str(), s.size() + 1);
+    if (s.size() > 8u * 1024u * 1024u) return -1;
+    char *buf = (char *)malloc(s.size() + 1);
+    if (!buf) return -1;
+    memcpy(buf, s.c_str(), s.size() + 1);
+    *out = buf;
     return (int)s.size();
 }
 
