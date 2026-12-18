@@ -1,6 +1,7 @@
 #include "stream_http.h"
 #include "stream_gw.h"
 #include "stream_log.h"
+#include "update_check.h"
 #include "version.h"
 #include "web_panel.h"
 
@@ -207,8 +208,10 @@ static void handle_client(int cfd) {
         }
     } else if (strcmp(path, "/api/status") == 0) {
         stream_status_t st;
+        update_info_t ui;
         stream_gw_get_status(&st);
-        char json_buf[1280];
+        update_check_get(&ui);
+        char json_buf[1536];
         int jlen = snprintf(json_buf, sizeof(json_buf),
             "{\"version\":\"%s\",\"gw_connected\":%s,\"username\":\"%s\",\"user_id\":\"%s\","
             "\"guild_id\":\"%s\",\"channel_id\":\"%s\",\"in_voice\":%s,"
@@ -218,7 +221,8 @@ static void handle_client(int cfd) {
             "\"dave_version\":%u,\"viewer_count\":%u,"
             "\"video_frames\":%llu,\"video_keyframes\":%llu,\"video_bytes\":%llu,"
             "\"audio_packets\":%llu,\"audio_bytes\":%llu,"
-            "\"live_video_kbps\":%u,\"live_fps\":%u,\"vc_bridge_ready\":%s,\"home_stream\":%s,\"voice_clips\":%s}",
+            "\"live_video_kbps\":%u,\"live_fps\":%u,\"vc_bridge_ready\":%s,\"home_stream\":%s,\"voice_clips\":%s,"
+            "\"update_available\":%s,\"latest_version\":\"%s\",\"latest_tag\":\"%s\",\"update_url\":\"%s\"}",
             DNG_VERSION_FULL, st.gw_connected ? "true" : "false", st.username, st.user_id,
             st.guild_id, st.channel_id, st.in_voice ? "true" : "false",
             st.game_title_id, st.game_title,
@@ -232,7 +236,9 @@ static void handle_client(int cfd) {
             (unsigned long long)st.audio_bytes,
             st.live_video_kbps, st.live_fps, st.vc_bridge_ready ? "true" : "false",
             stream_gw_get_home_stream() ? "true" : "false",
-            stream_gw_get_voice_clips() ? "true" : "false");
+            stream_gw_get_voice_clips() ? "true" : "false",
+            ui.update_available ? "true" : "false",
+            ui.latest_version, ui.latest_tag, ui.release_url);
         send_http(cfd, 200, "application/json", json_buf, (size_t)jlen);
     } else if (strncmp(path, "/api/toggle", 11) == 0) {
         stream_status_t st;

@@ -26,7 +26,7 @@ CXXFLAGS="-Wall -Wextra -O2 -std=c++17 -DDNG_GIT_SHA=\"$GIT_SHA\" -I$HERE -I$STR
 
 OBJS=()
 
-for f in main libressl_dyn vault remote_auth qr_svg setup_http presence hbc_patch hermes_ui syslog_pump kmem_lock; do
+for f in main libressl_dyn vault remote_auth qr_svg setup_http presence hbc_patch hermes_ui syslog_pump kmem_lock update_check; do
     "$CC" $CFLAGS -c "$HERE/$f.c" -o "$BUILD/$f.o"
     OBJS+=("$BUILD/$f.o")
 done

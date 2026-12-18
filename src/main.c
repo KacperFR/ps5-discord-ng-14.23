@@ -53,6 +53,8 @@
 #include "stream_http.h"
 #include "stream_log.h"
 #include "stream_ws.h"
+#include "shellui_coord.h"
+#include "update_check.h"
 #include "version.h"
 
 static volatile int g_stream_http_stop = 0;
@@ -1022,9 +1024,32 @@ static void shutdown_and_exit(const char *why) {
 
 /* Set by the web panel's sign-out; the watcher loop then switches back to setup. */
 static volatile int g_signed_out = 0;
-/* Set by web panel reload button or fresh-install auto-respawn. */
+/* Set by web panel reload button; routed through shellui_coord. */
 static volatile int g_reload_shellui = 0;
-static volatile int g_intentional_shell_kill = 0;
+
+static void coord_notify_cb(const char *msg) {
+    dng_notify("%s", msg);
+}
+
+static void *launch_notify_thread(void *arg) {
+    (void)arg;
+    update_info_t u;
+    memset(&u, 0, sizeof(u));
+    /* Update check started at payload launch; wait briefly if still in flight. */
+    update_check_wait(3000, &u);
+    if (u.update_available) {
+        if (u.latest_tag[0]) {
+            dng_notify("Discord NG %s loaded\nUpdate v%s (%s) available!",
+                       DNG_VERSION, u.latest_tag, u.latest_version);
+        } else {
+            dng_notify("Discord NG %s loaded\nUpdate %s available!",
+                       DNG_VERSION, u.latest_version);
+        }
+    } else {
+        dng_notify("Discord NG %s loaded", DNG_VERSION);
+    }
+    return NULL;
+}
 
 static int web_reload_shellui(char *msg, size_t cap) {
     g_reload_shellui = 1;
@@ -1120,9 +1145,9 @@ static void write_state_file(pid_t shell_pid, pid_t party_pid,
     }
 }
 
-static int install_shellui(pid_t shell_pid, const struct fw_profile *fw,
-                           const char *token, const char *tok_type, uint32_t raw_mode,
-                           uintptr_t *da_out, uintptr_t *mono_out, uintptr_t *cave_out) {
+static int install_shellui_unlocked(pid_t shell_pid, const struct fw_profile *fw,
+                                    const char *token, const char *tok_type, uint32_t raw_mode,
+                                    uintptr_t *da_out, uintptr_t *mono_out, uintptr_t *cave_out) {
     int attached = 0;
     for (int att = 0; att < 30; att++) {
         if (find_pid("SceShellUI") != shell_pid) break;
@@ -1237,6 +1262,16 @@ static int install_shellui(pid_t shell_pid, const struct fw_profile *fw,
     return 0;
 }
 
+static int install_shellui(pid_t shell_pid, const struct fw_profile *fw,
+                           const char *token, const char *tok_type, uint32_t raw_mode,
+                           uintptr_t *da_out, uintptr_t *mono_out, uintptr_t *cave_out) {
+    int afd = shellui_coord_attach_lock(5000);
+    int rc = install_shellui_unlocked(shell_pid, fw, token, tok_type, raw_mode,
+                                      da_out, mono_out, cave_out);
+    shellui_coord_attach_unlock(afd);
+    return rc;
+}
+
 static int install_party(pid_t party_pid, const struct fw_profile *fw,
                          const char *token, const char *tok_type,
                          uintptr_t *pd_out, uintptr_t *cave_out) {
@@ -1345,6 +1380,9 @@ int main(void) {
         return 1;
     }
 
+    /* One-shot startup update check (runs in parallel with hook installation). */
+    update_check_start();
+
     struct vault_creds creds;
     vault_zero(&creds);
 
@@ -1427,6 +1465,11 @@ int main(void) {
         if (pthread_create(&dns_thr, NULL, dns_diag_thread, NULL) == 0)
             pthread_detach(dns_thr);
     }
+    {
+        pthread_t ntf_thr;
+        if (pthread_create(&ntf_thr, NULL, launch_notify_thread, NULL) == 0)
+            pthread_detach(ntf_thr);
+    }
 
     /* Write state file for PC status reader */
     write_state_file(shell_pid, party_pid, da_base, mono_base, sh_cave, pd_base, pd_cave);
@@ -1448,45 +1491,46 @@ int main(void) {
     uintptr_t last_ld_base = 0;
     int ld_miss_cnt = 0;
     unsigned proc_tick = 0;
+    unsigned coord_tick = 0;
     time_t last_shell_restart = 0;
     int shell_restart_burst = 0;
     int shell_reinstall_disabled = 0;
     uint32_t last_ident_seq = 0;
-    /* If Hermes UI was freshly hooked (not already in vslot), respawn SceShellUI
-     * once after ~2s (if no game is running) so the Go Live button appears right
-     * away without requiring a manual sign-out/sign-in. */
-    int pending_auto_respawn = hermes_ui_was_fresh() ? 2 : 0;
+    /* If Hermes UI was freshly hooked (not already in vslot), request a coalesced
+     * SceShellUI restart via shellui_coord (3.5s sliding debounce / 10s max cap,
+     * single 1s warning toast) so all autoloaded payloads share one reload. */
+    if (hermes_ui_was_fresh() && shell_pid > 0) {
+        dlog("Fresh Hermes UI install — queued coalesced SceShellUI restart (pid=%d)\n", (int)shell_pid);
+        shellui_coord_request("ps5-discord-ng", shell_pid, 0, 0);
+    }
 
     for (;;) {
         hermes_ui_poll(shell_pid, remote_read, remote_write_live);
+
+        /* ~5 Hz coordinated SceShellUI restart ticker (toast 1s before kill + single SIGKILL) */
+        if (++coord_tick >= 8u) {
+            coord_tick = 0;
+            if (g_reload_shellui) {
+                g_reload_shellui = 0;
+                pid_t cur_sh = find_pid("SceShellUI");
+                if (cur_sh > 0) {
+                    dlog("Reload PS5 UI requested from web panel — queuing immediate restart (pid=%d)\n", (int)cur_sh);
+                    shellui_coord_request("ps5-discord-ng", cur_sh,
+                                          SHELLUI_COORD_IMMEDIATE, SHELLUI_COORD_IMMEDIATE);
+                }
+            }
+            int trc = shellui_coord_tick(shell_pid, coord_notify_cb);
+            if (trc == 1) {
+                dlog("Sent 1s warning toast for coalesced SceShellUI restart (pid=%d)\n", (int)shell_pid);
+            } else if (trc == 2) {
+                dlog("Executed coalesced SceShellUI restart (pid=%d)\n", (int)shell_pid);
+            }
+        }
 
         /* ~1 Hz crash/respawn detection for SceShellUI and ScePartyDaemon */
         if (++proc_tick >= 40u) {
             proc_tick = 0;
             if (stop_requested()) shutdown_and_exit("stop requested by a newer copy");
-            if (pending_auto_respawn > 0 && --pending_auto_respawn == 0) {
-                stream_status_t st;
-                memset(&st, 0, sizeof(st));
-                stream_gw_get_status(&st);
-                if (st.game_title_id[0] == '\0' && shell_pid > 0) {
-                    dlog("Fresh Hermes UI install at Home — respawning SceShellUI (pid=%d) to activate Go Live button\n",
-                         (int)shell_pid);
-                    g_intentional_shell_kill = 1;
-                    kill(shell_pid, SIGKILL);
-                } else {
-                    dlog("Fresh Hermes UI install while game '%s' is open — skipping auto-respawn (use web panel 'Reload PS5 UI' when ready)\n",
-                         st.game_title_id);
-                }
-            }
-            if (g_reload_shellui) {
-                g_reload_shellui = 0;
-                pid_t cur_sh = find_pid("SceShellUI");
-                if (cur_sh > 0) {
-                    dlog("Reload PS5 UI requested from web panel — respawning SceShellUI (pid=%d)\n", (int)cur_sh);
-                    g_intentional_shell_kill = 1;
-                    kill(cur_sh, SIGKILL);
-                }
-            }
             if (g_signed_out) {
                 g_signed_out = 0;
                 dlog("signed out from the web panel — switching back to setup page\n");
@@ -1538,8 +1582,7 @@ int main(void) {
             }
             pid_t np = find_pid("SceShellUI");
             if (np > 0 && np != shell_pid) {
-                int intentional = g_intentional_shell_kill;
-                g_intentional_shell_kill = 0;
+                int intentional = shellui_coord_was_intentional(shell_pid);
                 if (!intentional) {
                     time_t now = time(NULL);
                     if (last_shell_restart && (now - last_shell_restart) < 60) {

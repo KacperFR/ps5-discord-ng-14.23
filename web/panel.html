@@ -87,6 +87,9 @@ footer a,.link{color:var(--muted);text-decoration:none;background:none;border:0;
 footer a:hover,.link:hover{color:var(--text)}
 .link.danger:hover{color:var(--live)}
 .links{display:flex;gap:16px}
+.upd{display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(88,101,242,.14);border:1px solid rgba(88,101,242,.4);color:var(--text);padding:11px 14px;border-radius:12px;margin-bottom:14px;font-size:13px}
+.upd a{color:#9ea7ff;font-weight:600;text-decoration:none;white-space:nowrap}
+.upd a:hover{text-decoration:underline}
 .hidden{display:none!important}
 .center{text-align:center;padding:40px 20px}
 @media (max-width:440px){.stats{grid-template-columns:repeat(2,1fr)}.state-title{font-size:20px}}
@@ -102,6 +105,10 @@ footer a:hover,.link:hover{color:var(--text)}
     <div class="account"><div class="avatar" id="avatar">?</div><span id="user">Connecting…</span></div>
   </header>
 
+  <div class="upd hidden" id="updBanner">
+    <span id="updText">Update available</span>
+    <a id="updLink" href="https://github.com/geodox/ps5-discord-ng/releases/latest" target="_blank" rel="noopener">View release &rarr;</a>
+  </div>
   <div class="alert" id="err" role="alert"></div>
 
   <section class="card" id="live">
@@ -293,6 +300,16 @@ function render(s) {
   const e = $('err');
   e.textContent = s.last_error || '';
   e.style.display = s.last_error ? 'block' : 'none';
+
+  const ub = $('updBanner');
+  if (s.update_available && s.latest_version) {
+    const lbl = s.latest_tag ? ('v' + s.latest_tag + ' (' + s.latest_version + ')') : s.latest_version;
+    $('updText').textContent = 'Update ' + lbl + ' available — update via Payload Manager or GitHub.';
+    if (s.update_url) $('updLink').href = s.update_url;
+    ub.classList.remove('hidden');
+  } else {
+    ub.classList.add('hidden');
+  }
 }
 
 async function refresh() {
