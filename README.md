@@ -34,6 +34,7 @@ Everything runs in memory from a single ELF payload — a reboot returns your co
   - Verified **14.23** offsets, prologues, GOT slots, and vtable hooks for `Sce.Vsh.DiscordAccessor.dll.sprx`, `libmonosgen-2.0.sprx`, `ScePartyDaemon`, `libdiscord.sprx`, and `SceDiscordDaemon`.
   - Added the 14.xx `uctx_v2` trampoline for `ScePartyDaemon::GetUserContext` (no stack-protector prologue on 14.xx).
   - Built in CI against `ps5-payload-dev/sdk` HEAD with `clang-18` `crt1.o` so the payload initializes cleanly on 14.23.
+  - Auto-registers a native PS5 **Media tab** WebApp shortcut (`DSCN00001` — **Kacpers Discord NG**) that opens `http://127.0.0.1:8099/` directly in the PS5 browser.
 - **Compatibility:** Works alongside [ps5-wh-widgets](https://github.com/geodox/ps5-wh-widgets) in any load order.
 
 ---

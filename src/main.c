@@ -43,6 +43,7 @@
 #include "hermes_ui.h"
 #include "kmem_lock.h"
 #include "libressl_dyn.h"
+#include "mediatile.h"
 #include "presence.h"
 #include "setup_http.h"
 #include "syslog_pump.h"
@@ -1422,6 +1423,9 @@ int main(void) {
 
     /* One-shot startup update check (runs in parallel with hook installation). */
     update_check_start();
+
+    /* Register native PS5 Media tab WebApp shortcut (DSCN00001 -> http://127.0.0.1:8099/). */
+    dng_mediatile_init(SETUP_HTTP_PORT);
 
     struct vault_creds creds;
     vault_zero(&creds);

@@ -26,7 +26,7 @@ CXXFLAGS="-Wall -Wextra -O2 -std=c++17 -DDNG_GIT_SHA=\"$GIT_SHA\" -I$HERE -I$STR
 
 OBJS=()
 
-for f in main libressl_dyn vault remote_auth qr_svg setup_http presence hbc_patch hermes_ui syslog_pump kmem_lock update_check; do
+for f in main libressl_dyn vault remote_auth qr_svg setup_http presence hbc_patch hermes_ui syslog_pump kmem_lock update_check mediatile; do
     "$CC" $CFLAGS -c "$HERE/$f.c" -o "$BUILD/$f.o"
     OBJS+=("$BUILD/$f.o")
 done
@@ -57,7 +57,7 @@ done
     "$PREFIX/lib/libopus.a" \
     "$PREFIX/lib/libssl.a" \
     "$PREFIX/lib/libcrypto.a" \
-    -lpthread -lkernel_sys \
+    -lpthread -lkernel_sys -lSceAppInstUtil \
     -o "$OUT/ps5-discord-ng.elf"
 
 strip --strip-debug "$OUT/ps5-discord-ng.elf"
