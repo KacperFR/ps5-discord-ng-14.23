@@ -57,7 +57,7 @@ done
     "$PREFIX/lib/libopus.a" \
     "$PREFIX/lib/libssl.a" \
     "$PREFIX/lib/libcrypto.a" \
-    -lpthread -lkernel_sys -lSceAppInstUtil \
+    -lpthread -lkernel_sys \
     -o "$OUT/ps5-discord-ng.elf"
 
 strip --strip-debug "$OUT/ps5-discord-ng.elf"
