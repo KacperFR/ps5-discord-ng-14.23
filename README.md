@@ -2,15 +2,16 @@
 
 ![ps5-discord-ng — No-PSN Discord voice chat and native Go Live streaming up to 4K60 on PS5](assets/readme-banner.png)
 
-# ps5-discord-ng
+# Kacper's Discord NG (PS5 14.23)
 
-**Discord Game Base voice chat and native Go Live streaming (1080p60, 1440p60 & 4K60) for PS5.**
+**PS5 Firmware 14.23 (ElNino) port of [geodox/ps5-discord-ng](https://github.com/geodox/ps5-discord-ng) — native Discord Game Base voice chat, Voice Overlay, and Go Live streaming (1080p60, 1440p60 & 4K60) for PS5.**
 
-No PSN account, no PC, no capture card, no region checks, and no 13.60 age-assurance gate.
+No PSN account, no PC, no capture card, no region checks, and no age-assurance gate.
 Everything runs in memory from a single ELF payload — a reboot returns your console to stock.
 
 [![PS5](https://img.shields.io/badge/Platform-PlayStation%205-174B91?style=for-the-badge)](#before-installing)
-[![Firmware](https://img.shields.io/badge/Firmware-11.00%20%E2%80%93%2013.60-168E78?style=for-the-badge)](#before-installing)
+[![Firmware](https://img.shields.io/badge/Firmware-11.00%20%E2%80%93%2013.60%20%7C%2014.23-168E78?style=for-the-badge)](#before-installing)
+[![Jailbreak](https://img.shields.io/badge/14.23%20JB-ElNino-0B6EFD?style=for-the-badge)](https://github.com/BreadJS/elnino)
 [![DAVE E2EE](https://img.shields.io/badge/Voice%20%26%20Stream-DAVE%20E2EE-5865F2?style=for-the-badge)](#go-live-streaming)
 [![MIT License](https://img.shields.io/badge/License-MIT-556477?style=for-the-badge)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/VEAsPEMkYg)
@@ -27,8 +28,12 @@ Everything runs in memory from a single ELF payload — a reboot returns your co
 > [!IMPORTANT]
 > **Offline-activate and fake-sign-in your PS5 user first** (for example with [ps5-account-activator](https://github.com/Epinorr/ps5-account-activator)) if that user has never signed into PSN. Otherwise the PS5 hides the **Game Base** panel completely.
 
-- **Supported firmware:** every PS5 firmware from **11.00** to **13.60**. On any other firmware, `ps5-discord-ng.elf` exits cleanly without changing anything. The Voice Overlay is not available on 11.00, because that firmware doesn't include the system overlay it builds on.
-- **Requirements:** A homebrew-enabled PS5 with a payload loader (`elfldr`, autoloader, etc.).
+- **Supported firmware:** **11.00 – 13.60** and **14.23** (via [ElNino](https://github.com/BreadJS/elnino)). On any other firmware, `ps5-discord-ng.elf` exits cleanly without changing anything. The Voice Overlay is not available on 11.00, because that firmware doesn't include the system overlay it builds on.
+- **Requirements:** A homebrew-enabled PS5 with a payload loader (`elfldr` on port `9021`, autoloader, etc.). On **14.23**, run [ElNino](https://github.com/BreadJS/elnino) first so `elfldr` is active.
+- **What's different in this 14.23 port:**
+  - Verified **14.23** offsets, prologues, GOT slots, and vtable hooks for `Sce.Vsh.DiscordAccessor.dll.sprx`, `libmonosgen-2.0.sprx`, `ScePartyDaemon`, `libdiscord.sprx`, and `SceDiscordDaemon`.
+  - Added the 14.xx `uctx_v2` trampoline for `ScePartyDaemon::GetUserContext` (no stack-protector prologue on 14.xx).
+  - Built in CI against `ps5-payload-dev/sdk` HEAD with `clang-18` `crt1.o` so the payload initializes cleanly on 14.23.
 - **Compatibility:** Works alongside [ps5-wh-widgets](https://github.com/geodox/ps5-wh-widgets) in any load order.
 
 ---
@@ -51,7 +56,7 @@ Everything runs in memory from a single ELF payload — a reboot returns your co
 
 ### Manual install
 
-Download the latest `ps5-discord-ng.elf` from [GitHub Releases](https://github.com/geodox/ps5-discord-ng/releases) and send or autoload it with your payload loader (`elfldr` on port `9021` recommended). Repeat this to update.
+Download the latest `ps5-discord-ng.elf` from [GitHub Actions / Releases](https://github.com/KacperFR/ps5-discord-ng-14.23/actions) and send or autoload it with your payload loader (`elfldr` on port `9021` recommended). Repeat this to update.
 
 ### First-time sign-in
 
@@ -207,7 +212,11 @@ assets/         README banner and on-console screenshots
 
 ## Credits
 
-- **PS5 homebrew community** — [ps5-payload-sdk](https://github.com/ps5-payload-dev/ps5-payload-sdk) and the toolchain this project builds with.
+- **geodox** — original [ps5-discord-ng](https://github.com/geodox/ps5-discord-ng) author.
+- **KacperFR** — PS5 14.23 port & CI build.
+- **BreadJS, Ascend & GK1899** — [ElNino](https://github.com/BreadJS/elnino) 14.00–14.23 jailbreak chain.
+- **0xyg3n** — 14.10 `GetUserContext` (`uctx_v2`) research in upstream issue `#39`.
+- **PS5 homebrew community** — [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) and the toolchain this project builds with.
 - **Discord** — open-source [libdave](https://github.com/discord/libdave) (DAVE E2EE protocol) and [mlspp](https://github.com/cisco/mlspp).
 - **Ko-fi supporters** — thank you for [supporting development](https://ko-fi.com/geodox). You keep this project going.
 - **Testers** — everyone who tried beta builds on their own console and sent logs in [issues](https://github.com/geodox/ps5-discord-ng/issues) or on [Discord](https://discord.gg/VEAsPEMkYg). Every fix here started with one of your reports.
