@@ -1,0 +1,69 @@
+name: Build PS5 Payload (14.23)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install toolchain (clang-18 / lld-18 / cmake)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang-18 lld-18 llvm-18 llvm-18-dev \
+            cmake ninja-build make python3 git curl unzip binutils ca-certificates
+          mkdir -p "$HOME/bin"
+          ln -sf /usr/bin/llvm-config-18 "$HOME/bin/llvm-config"
+          ln -sf /usr/bin/ld.lld-18 "$HOME/bin/ld.lld"
+          ln -sf /usr/bin/llvm-objcopy-18 "$HOME/bin/llvm-objcopy"
+          ln -sf /usr/bin/llvm-nm-18 "$HOME/bin/llvm-nm"
+          ln -sf /usr/bin/llvm-ar-18 "$HOME/bin/llvm-ar"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          echo "LLVM_CONFIG=/usr/bin/llvm-config-18" >> "$GITHUB_ENV"
+
+      - name: Install ps5-payload-sdk + rebuild crt1.o for 14.23 with clang-18
+        run: |
+          SDK_DIR="$HOME/ps5-payload-sdk"
+          mkdir -p "$SDK_DIR"
+          curl -sL https://github.com/ps5-payload-dev/sdk/releases/download/v0.50/ps5-payload-sdk.zip -o /tmp/sdk.zip
+          unzip -q /tmp/sdk.zip -d /tmp/sdk-unzip
+          PROSPERO_CLANG=$(find /tmp/sdk-unzip -name prospero-clang -type f | head -n 1)
+          SDK_SRC_ROOT=$(dirname "$(dirname "$PROSPERO_CLANG")")
+          cp -a "$SDK_SRC_ROOT/." "$SDK_DIR/"
+          git clone --depth=1 https://github.com/ps5-payload-dev/sdk.git /tmp/ps5-sdk-src
+          make -C /tmp/ps5-sdk-src/crt install LLVM_CONFIG=/usr/bin/llvm-config-18 DESTDIR="$SDK_DIR"
+          readelf -s "$SDK_DIR/target/lib/crt1.o" | grep __kernel_init
+          echo "PS5_PAYLOAD_SDK=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "$SDK_DIR/bin" >> "$GITHUB_PATH"
+
+      - name: Cache DAVE/BoringSSL/MLSPP/Opus prefix
+        id: cache-prefix
+        uses: actions/cache@v4
+        with:
+          path: ~/dave-ps5-test/prefix
+          key: dave-ps5-prefix-v1-${{ hashFiles('probes/build_dave_test.sh') }}
+
+      - name: Build DAVE/BoringSSL/MLSPP/Opus dependencies
+        if: steps.cache-prefix.outputs.cache-hit != 'true'
+        run: |
+          bash probes/build_dave_test.sh
+
+      - name: Build ps5-discord-ng.elf
+        run: |
+          bash src/build_payload.sh
+          ls -lh out/ps5-discord-ng.elf
+          readelf -s out/ps5-discord-ng.elf | grep __kernel_init || true
+
+      - name: Upload ps5-discord-ng.elf artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps5-discord-ng-14.23
+          path: out/ps5-discord-ng.elf
+          if-no-files-found: error

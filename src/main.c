@@ -163,6 +163,9 @@ struct fw_profile {
     uint32_t pd_canary_ptr;
     uint32_t pd_log_ring;     /* global -> {u32 counter; char slot[0x7fd][0x100]} */
     uint8_t  o_uctx[18];
+    /* 0: 18-byte prologue that loads stack-protector cookie into r14 (11.00-13.60).
+     * 1: 14-byte prologue without stack cookie, ending in je rel8 (14.xx). */
+    uint32_t uctx_v2;
 
     /* libdiscord.sprx */
     uint32_t ld_max_dave;
@@ -573,6 +576,34 @@ static const struct fw_profile FW_PROFILES[] = {
         .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x48,0x4c,0x8b,0x3d,0xf4,0xdb,0x8f,0x00},
         /* SceDiscordDaemon matches 13.20 apart from its version strings and build ID. */
         .dd_set_active_slot = 0x3CDA0u, .dd_set_active = 0xA6E0u,  .dd_on_user_changed = 0xCA80u,
+    },
+    {
+        /* 14.23: verified against decrypted retail 14.23 binaries.
+         * GetUserContext dropped its stack-protector prologue (14-byte uctx_v2). */
+        .name = "14.23", .fw_hi = 0x1423, .csus_is_dword = 1,
+        .da_check_avail = 0x7660u,  .da_get_token   = 0xADD0u,
+        .da_on_np_state = 0xFA40u,  .da_get_link_st = 0xFFE0u,
+        .da_get_csus_st = 0x10470u, .da_get_avail   = 0x12C10u,
+        .da_avail_flag  = 0x118C19u,.da_is_signin   = 0x15DE0u,
+        .da_send_text   = 0x56B60u,
+        .o_geta = {0x55,0x48,0x89,0xe5,0x41,0x56,0x53,0x80,0x3d,0xfb,0x5f,0x10,0x00,0x00,0x49,0x89,0xf6,0x48,0x89,0xfb},
+        .o_csus = {0x55,0x48,0x89,0xe5,0x48,0x83,0xec,0x40,0x80,0x3d,0x85,0x87,0x10,0x00,0x00},
+        .mono_domain_get = 0x46260u, .mono_string_new = 0x1EE20u, .mono_wbarrier = 0xCDA0u,
+        .pd_token_job   = 0x23E8D0u, .pd_join_start  = 0x242310u, .pd_on_csus    = 0x242670u,
+        .pd_get_userctx = 0x245FB0u, .pd_str_assign  = 0x2200u,   .pd_get_sec    = 0x23A080u,
+        .pd_canary_ptr  = 0xD546B0u, .pd_log_ring = 0xD7DB88u,
+        .o_uctx = {0x55,0x48,0x89,0xe5,0xb8,0x18,0x00,0x00,0x00,0x39,0x77,0x18,0x74,0x24},
+        .uctx_v2 = 1,
+        .ld_max_dave      = 0xD92B7u,
+        .ld_gw_send       = 0xC08C0u,  .ld_gw_on_msg = 0xBC3B0u, .ld_gw_canary_ptr = 0x9BFBA8u,
+        .ld_ws_poll       = 0x3FC250u, .ld_ws_send_text  = 0x3FBCA0u,
+        .ld_on_sc         = 0x119DE0u, .ld_on_ssu        = 0x11A3C0u,
+        .ld_json_get      = 0x3D2220u, .ld_json_as_str   = 0x3D04E0u,
+        .ld_free_sized    = 0xE1B0u,   .ld_ws_state_off  = 0xE8u,
+        .ld_log_sink      = 0x9C41C0u,
+        .ld_got_http2_add_hdr = 0x9C0758u, .ld_got_http2_create_req = 0x9C0490u, .ld_got_http2_ws_create = 0x9C0700u, .ld_got_audio_out_open = 0x9C0790u,
+        .o_gw_send = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x48,0x4c,0x8b,0x3d,0xd4,0xf2,0x8f,0x00},
+        .dd_set_active_slot = 0x6CDA0u, .dd_set_active = 0xA630u,  .dd_on_user_changed = 0xC9E0u,
     },
 };
 
@@ -1298,13 +1329,22 @@ static int install_party(pid_t party_pid, const struct fw_profile *fw,
     uint8_t *img = calloc(1, PD_CAVE_SIZE);
     memcpy(img, party_cave_bin, sizeof(party_cave_bin));
 
-    /* Trampoline: GetUserContext (first 18 bytes) */
+    /* Trampoline: GetUserContext */
     uint8_t *tu = img + TRAMP_USERCTX_OFF;
-    const uint8_t tu_head[11] = {0x55,0x48,0x89,0xe5,0x41,0x56,0x53,0x48,0x83,0xec,0x20};
-    memcpy(tu, tu_head, 11); tu += 11;
-    *tu++ = 0x49; *tu++ = 0xbe; put64(tu, pd_base + fw->pd_canary_ptr); tu += 8;
-    *tu++ = 0x4d; *tu++ = 0x8b; *tu++ = 0x36;
-    make_abs_jmp14(tu, pd_base + fw->pd_get_userctx + 18, 14);
+    if (fw->uctx_v2) {
+        /* 14.xx: push rbp; mov rbp,rsp; mov eax,0x18; cmp [rdi+0x18],esi; je rel8.
+         * Replay the first 12 bytes, then turn the je into two absolute jumps. */
+        memcpy(tu, fw->o_uctx, 12); tu += 12;
+        *tu++ = 0x75; *tu++ = 0x0e; /* jne over the taken-branch abs jmp */
+        make_abs_jmp14(tu, pd_base + fw->pd_get_userctx + 14 + (int8_t)fw->o_uctx[13], 14); tu += 14;
+        make_abs_jmp14(tu, pd_base + fw->pd_get_userctx + 14, 14);
+    } else {
+        const uint8_t tu_head[11] = {0x55,0x48,0x89,0xe5,0x41,0x56,0x53,0x48,0x83,0xec,0x20};
+        memcpy(tu, tu_head, 11); tu += 11;
+        *tu++ = 0x49; *tu++ = 0xbe; put64(tu, pd_base + fw->pd_canary_ptr); tu += 8;
+        *tu++ = 0x4d; *tu++ = 0x8b; *tu++ = 0x36;
+        make_abs_jmp14(tu, pd_base + fw->pd_get_userctx + 18, 14);
+    }
 
     memcpy(img + 0x00, "DSCNGPD1", 8);
     put64(img + 0x08, pd_base);
@@ -1328,7 +1368,7 @@ static int install_party(pid_t party_pid, const struct fw_profile *fw,
     const uint8_t o_tjob[14] = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x41,0x54,0x53,0x48,0x83,0xec};
 
     patch_fn(party_pid, pd_base + fw->pd_join_start,  o_join,     14, pd_cave + PD_SYM_HOOK_JOIN_START,   "pd_join_start");
-    patch_fn(party_pid, pd_base + fw->pd_get_userctx, fw->o_uctx, 18, pd_cave + PD_SYM_HOOK_GET_USER_CTX, "pd_get_user_ctx");
+    patch_fn(party_pid, pd_base + fw->pd_get_userctx, fw->o_uctx, fw->uctx_v2 ? 14 : 18, pd_cave + PD_SYM_HOOK_GET_USER_CTX, "pd_get_user_ctx");
     patch_fn(party_pid, pd_base + fw->pd_token_job,   o_tjob,     14, pd_cave + PD_SYM_HOOK_TOKEN_JOB_RUN,"pd_token_job");
 
     sys_ptrace(PT_DETACH, party_pid, 0, 0);
@@ -1368,7 +1408,7 @@ int main(void) {
 
     const struct fw_profile *fw = select_fw_profile();
     if (!fw) {
-        dlog("abort: unsupported firmware %#x (supported: 11.00, 11.20, 11.40, 11.60, 12.00, 12.02, 12.20, 12.40, 12.60, 12.70, 13.xx)\n", kernel_get_fw_version());
+        dlog("abort: unsupported firmware %#x (supported: 11.00, 11.20, 11.40, 11.60, 12.00, 12.02, 12.20, 12.40, 12.60, 12.70, 13.xx, 14.23)\n", kernel_get_fw_version());
         stream_log_close();
         return 1;
     }
