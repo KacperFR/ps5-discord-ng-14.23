@@ -59,11 +59,12 @@ static uint32_t load_appinst_module(pid_t me) {
 }
 
 static int mediatile_setup(uint16_t web_port) {
-    char base_dir[128], sys_dir[128], param_path[160], icon_path[160];
-    snprintf(base_dir,   sizeof(base_dir),   "/user/app/%s", DNG_MEDIATILE_TITLE_ID);
-    snprintf(sys_dir,    sizeof(sys_dir),    "/user/app/%s/sce_sys", DNG_MEDIATILE_TITLE_ID);
-    snprintf(param_path, sizeof(param_path), "%s/param.json", sys_dir);
-    snprintf(icon_path,  sizeof(icon_path),  "%s/icon0.png", sys_dir);
+    char base_dir[128], sys_dir[128], param_path[160], icon_path[160], marker_path[160];
+    snprintf(base_dir,    sizeof(base_dir),    "/user/app/%s", DNG_MEDIATILE_TITLE_ID);
+    snprintf(sys_dir,     sizeof(sys_dir),     "/user/app/%s/sce_sys", DNG_MEDIATILE_TITLE_ID);
+    snprintf(param_path,  sizeof(param_path),  "%s/param.json", sys_dir);
+    snprintf(icon_path,   sizeof(icon_path),   "%s/icon0.png", sys_dir);
+    snprintf(marker_path, sizeof(marker_path), "%s/.registered", sys_dir);
 
     char param[512];
     int plen = snprintf(param, sizeof(param),
@@ -92,9 +93,10 @@ static int mediatile_setup(uint16_t web_port) {
             char cur[512];
             size_t rn = fread(cur, 1, sizeof(cur), ef);
             fclose(ef);
-            struct stat st_ic;
+            struct stat st_ic, st_mk;
             if (rn == (size_t)plen && memcmp(cur, param, rn) == 0 &&
-                stat(icon_path, &st_ic) == 0 && (size_t)st_ic.st_size == sizeof(DNG_ICON_PNG)) {
+                stat(icon_path, &st_ic) == 0 && (size_t)st_ic.st_size == sizeof(DNG_ICON_PNG) &&
+                stat(marker_path, &st_mk) == 0) {
                 slog("[mediatile] %s already registered in Media tab (port %u) — skipping\n",
                      DNG_MEDIATILE_TITLE_ID, (unsigned)web_port);
                 return 0;
@@ -149,6 +151,7 @@ static int mediatile_setup(uint16_t web_port) {
     }
 
     if (rc == 0) {
+        (void)write_file_bytes(marker_path, "1\n", 2);
         slog("[mediatile] registered %s (%s -> http://127.0.0.1:%u/) in Media tab\n",
              DNG_MEDIATILE_TITLE_ID, DNG_MEDIATILE_TITLE_NAME, (unsigned)web_port);
         dng_notify("%s: Media tab shortcut installed!", DNG_MEDIATILE_TITLE_NAME);
