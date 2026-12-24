@@ -22,7 +22,7 @@ extern int sceKernelLoadStartModule(const char *path, size_t args, const void *a
 /* Verified PS5 NIDs for libSceAppInstUtil.sprx */
 #define NID_APPINST_INIT             "540lotO7oHE" /* sceAppInstUtilInitialize */
 #define NID_APPINST_INSTALL_TITLEDIR "Wudg3Xe3heE" /* sceAppInstUtilAppInstallTitleDir */
-#define NID_APPINST_INSTALL_ALL      "-scQA5stvjs" /* sceAppInstUtilAppInstallAll */
+#define NID_APPINST_INSTALL_ALL      "+scQA5stvjs" /* sceAppInstUtilAppInstallAll */
 
 static int write_file_bytes(const char *path, const void *buf, size_t len) {
     FILE *f = fopen(path, "wb");
