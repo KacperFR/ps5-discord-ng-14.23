@@ -1,6 +1,7 @@
 /* mediatile.c -- Native PS5 Media tab WebApp tile registration (DSCN00001).
- * Loads libSceAppInstUtil.sprx dynamically at runtime so ps5-discord-ng keeps
- * zero extra DT_NEEDED dependencies at ELF startup. */
+ * Loads libSceAppInstUtil.sprx dynamically via sceKernelLoadStartModule and
+ * resolves symbols exclusively via kmem_lock-wrapped kernel_dynlib_handle /
+ * kernel_dynlib_resolve (never kernel_dynlib_dlsym, which bypasses kmem_lock). */
 #include "mediatile.h"
 #include "dng_icon_data.h"
 #include "stream_log.h"
@@ -11,11 +12,17 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include <ps5/kernel.h>
 
-int sceKernelLoadStartModule(const char *path, size_t args, const void *argp,
-                             uint32_t flags, const void *opt, int *res);
+extern int sceKernelLoadStartModule(const char *path, size_t args, const void *argp,
+                                    uint32_t flags, const void *opt, int *res);
+
+/* Verified PS5 NIDs for libSceAppInstUtil.sprx */
+#define NID_APPINST_INIT             "540lotO7oHE" /* sceAppInstUtilInitialize */
+#define NID_APPINST_INSTALL_TITLEDIR "Wudg3Xe3heE" /* sceAppInstUtilAppInstallTitleDir */
+#define NID_APPINST_INSTALL_ALL      "-scQA5stvjs" /* sceAppInstUtilAppInstallAll */
 
 static int write_file_bytes(const char *path, const void *buf, size_t len) {
     FILE *f = fopen(path, "wb");
@@ -25,40 +32,27 @@ static int write_file_bytes(const char *path, const void *buf, size_t len) {
     return (n == len) ? 0 : -1;
 }
 
-static uint32_t load_appinst_module(void) {
+static uint32_t load_appinst_module(pid_t me) {
     uint32_t handle = 0;
-    if (kernel_dynlib_handle(-1, "libSceAppInstUtil.sprx", &handle) == 0 && handle) {
+    if (kernel_dynlib_handle(me, "libSceAppInstUtil.sprx", &handle) == 0 && handle) {
         return handle;
     }
 
     int res = 0;
-    /* Try internal sysmodule loader first (0x80000014 = libSceAppInstUtil.sprx). */
-    uint32_t sysmod_h = 0;
-    if (kernel_dynlib_handle(-1, "libSceSysmodule.sprx", &sysmod_h) != 0 || !sysmod_h) {
-        int lh = sceKernelLoadStartModule("/system/common/lib/libSceSysmodule.sprx",
-                                          0, NULL, 0, NULL, &res);
-        if (lh > 0) sysmod_h = (uint32_t)lh;
-    }
-    if (sysmod_h) {
-        typedef int (*load_internal_fn_t)(uint32_t);
-        load_internal_fn_t fn_load = (load_internal_fn_t)kernel_dynlib_dlsym(
-            -1, sysmod_h, "sceSysmoduleLoadModuleInternal");
-        if (fn_load) {
-            int lrc = fn_load(0x80000014u);
-            slog("[mediatile] sceSysmoduleLoadModuleInternal(0x80000014) -> 0x%08x\n", (unsigned)lrc);
-            if (kernel_dynlib_handle(-1, "libSceAppInstUtil.sprx", &handle) == 0 && handle) {
-                return handle;
-            }
-        }
+    (void)sceKernelLoadStartModule("/system/common/lib/libSceLibcInternal.sprx", 0, NULL, 0, NULL, &res);
+    if (sceKernelLoadStartModule("/system/common/lib/libSceIpmi.sprx", 0, NULL, 0, NULL, &res) < 0) {
+        (void)sceKernelLoadStartModule("/system/priv/lib/libSceIpmi.sprx", 0, NULL, 0, NULL, &res);
     }
 
-    /* Fallback: preload libSceIpmi.sprx + libSceAppInstUtil.sprx directly from /system/priv/lib. */
-    (void)sceKernelLoadStartModule("/system/priv/lib/libSceIpmi.sprx", 0, NULL, 0, NULL, &res);
-    int h = sceKernelLoadStartModule("/system/priv/lib/libSceAppInstUtil.sprx", 0, NULL, 0, NULL, &res);
+    int h = sceKernelLoadStartModule("/system/common/lib/libSceAppInstUtil.sprx", 0, NULL, 0, NULL, &res);
+    if (h < 0) {
+        h = sceKernelLoadStartModule("/system/priv/lib/libSceAppInstUtil.sprx", 0, NULL, 0, NULL, &res);
+    }
     slog("[mediatile] LoadStartModule(libSceAppInstUtil.sprx) -> h=0x%x res=0x%x\n",
          (unsigned)h, (unsigned)res);
     if (h > 0) return (uint32_t)h;
-    if (kernel_dynlib_handle(-1, "libSceAppInstUtil.sprx", &handle) == 0 && handle) {
+
+    if (kernel_dynlib_handle(me, "libSceAppInstUtil.sprx", &handle) == 0 && handle) {
         return handle;
     }
     return 0;
@@ -108,7 +102,8 @@ static int mediatile_setup(uint16_t web_port) {
         }
     }
 
-    uint32_t handle = load_appinst_module();
+    pid_t me = getpid();
+    uint32_t handle = load_appinst_module(me);
     if (!handle) {
         slog("[mediatile] could not load libSceAppInstUtil.sprx\n");
         return -1;
@@ -118,7 +113,7 @@ static int mediatile_setup(uint16_t web_port) {
     typedef int (*install_dir_fn_t)(const char *, const char *, void *);
     typedef int (*install_all_fn_t)(void *);
 
-    init_fn_t fn_init = (init_fn_t)kernel_dynlib_dlsym(-1, handle, "sceAppInstUtilInitialize");
+    init_fn_t fn_init = (init_fn_t)kernel_dynlib_resolve(me, handle, NID_APPINST_INIT);
     if (!fn_init) {
         slog("[mediatile] could not resolve sceAppInstUtilInitialize\n");
         return -1;
@@ -141,15 +136,11 @@ static int mediatile_setup(uint16_t web_port) {
         return -1;
     }
 
-    install_dir_fn_t fn_inst = (install_dir_fn_t)kernel_dynlib_resolve(-1, handle, "Wudg3Xe3heE");
-    if (!fn_inst) {
-        fn_inst = (install_dir_fn_t)kernel_dynlib_dlsym(-1, handle, "sceAppInstUtilAppInstallTitleDir");
-    }
-
+    install_dir_fn_t fn_inst = (install_dir_fn_t)kernel_dynlib_resolve(me, handle, NID_APPINST_INSTALL_TITLEDIR);
     if (fn_inst) {
         rc = fn_inst(DNG_MEDIATILE_TITLE_ID, "/user/app/", NULL);
     } else {
-        install_all_fn_t fn_all = (install_all_fn_t)kernel_dynlib_dlsym(-1, handle, "sceAppInstUtilAppInstallAll");
+        install_all_fn_t fn_all = (install_all_fn_t)kernel_dynlib_resolve(me, handle, NID_APPINST_INSTALL_ALL);
         if (!fn_all) {
             slog("[mediatile] could not resolve AppInstallTitleDir or AppInstallAll\n");
             return -1;
@@ -175,6 +166,10 @@ static void *mediatile_thread(void *arg) {
 }
 
 void dng_mediatile_init(uint16_t web_port) {
+    static int started = 0;
+    if (started) return;
+    started = 1;
+
     pthread_t thr;
     pthread_attr_t attr;
     pthread_attr_init(&attr);

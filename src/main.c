@@ -1424,9 +1424,6 @@ int main(void) {
     /* One-shot startup update check (runs in parallel with hook installation). */
     update_check_start();
 
-    /* Register native PS5 Media tab WebApp shortcut (DSCN00001 -> http://127.0.0.1:8099/). */
-    dng_mediatile_init(SETUP_HTTP_PORT);
-
     struct vault_creds creds;
     vault_zero(&creds);
 
@@ -1445,6 +1442,7 @@ int main(void) {
         }
     } else {
         dlog("no saved vault — starting one-shot setup page on port %d\n", SETUP_HTTP_PORT);
+        dng_mediatile_init(SETUP_HTTP_PORT);
         if (setup_http_run(&creds) != 0) {
             dlog("abort: setup failed\n");
             stream_log_close();
@@ -1514,6 +1512,9 @@ int main(void) {
         if (pthread_create(&ntf_thr, NULL, launch_notify_thread, NULL) == 0)
             pthread_detach(ntf_thr);
     }
+
+    /* Register native PS5 Media tab WebApp shortcut after hooks & avcap/ipmi are ready. */
+    dng_mediatile_init(SETUP_HTTP_PORT);
 
     /* Write state file for PC status reader */
     write_state_file(shell_pid, party_pid, da_base, mono_base, sh_cave, pd_base, pd_cave);
