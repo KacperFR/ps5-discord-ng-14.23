@@ -26,7 +26,7 @@ Everything runs in memory from a single ELF payload — a reboot returns your co
 ## Before Installing
 
 > [!IMPORTANT]
-> **Offline-activate and fake-sign-in your PS5 user first** (for example with [ps5-account-activator](https://github.com/Epinorr/ps5-account-activator)) if that user has never signed into PSN. Otherwise the PS5 hides the **Game Base** panel completely.
+> **Offline-activate and fake-sign-in your PS5 user first** USE MY PS5 ACCOUNT ACTIVATOR https://github.com/KacperFR/Kacpers-PS5-Account-Activator if that user has never signed into PSN. Otherwise the PS5 hides the **Game Base** panel completely.
 
 - **Supported firmware:** **11.00 – 13.60** and **14.23** (via [ElNino](https://github.com/BreadJS/elnino)). On any other firmware, `ps5-discord-ng.elf` exits cleanly without changing anything. The Voice Overlay is not available on 11.00, because that firmware doesn't include the system overlay it builds on.
 - **Requirements:** A homebrew-enabled PS5 with a payload loader (`elfldr` on port `9021`, autoloader, etc.). On **14.23**, run [ElNino](https://github.com/BreadJS/elnino) first so `elfldr` is active.
